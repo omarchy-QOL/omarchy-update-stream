@@ -13,7 +13,7 @@ GitHub activity, refresh update availability, or adjust icon behavior.
 
 ```bash
 omarchy plugin add \
-  https://github.com/ilyaZar/omarchy-update-channel.git --enable
+  https://github.com/omarchy-QOL/omarchy-update-stream.git --enable
 ```
 
 Enabling the plugin replaces the built-in `omarchy.system-update` widget in
@@ -78,9 +78,10 @@ visible, as required by that mode.
 
 ## Design reference
 
-The visual language is inspired by the local Keyboard Layout Pulse plugin at
-`../keyboard-layout-quattro-plugin`: compact controls, muted disabled text,
-small toggles, panel navigation, and pulsing feedback.
+The visual language is inspired by the
+[Keyboard Layout Pulse](https://github.com/omarchy-QOL/omarchy-keyboard-layout)
+plugin: compact controls, muted disabled text, small toggles, panel navigation,
+and pulsing feedback.
 
 This plugin does not import, symlink, share state with, or otherwise depend on
 that plugin. All runtime behavior is implemented independently here.
