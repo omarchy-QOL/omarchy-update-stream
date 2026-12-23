@@ -26,13 +26,13 @@ expect_text() {
 jq -e '
   .schemaVersion == 1
   and .id == "io.github.ilyazar.update-channel"
-  and .kinds == ["bar-widget"]
+  and .kinds == ["service", "bar-widget"]
+  and .entryPoints.service == "UpdateChannelService.qml"
   and .entryPoints.barWidget == "UpdateChannel.qml"
   and .omarchy.clonedFrom == "omarchy.system-update"
 ' "$MANIFEST" >/dev/null || fail "manifest contract failed"
 
-expect_text "$QML" 'target: "omarchy.system-update"'
-expect_text "$QML" 'import Quickshell.Io'
+expect_text "$QML" 'bar.shell.serviceFor(moduleName)'
 expect_text "$QML" 'import qs.Ui'
 expect_text "$QML" 'if (mouseButton === Qt.LeftButton) root.runUpdate()'
 expect_text "$QML" 'else if (mouseButton === Qt.RightButton) root.toggle()'
@@ -46,7 +46,10 @@ expect_text "$MAIN_PAGE" '&& selectedChannel !== currentChannel'
 expect_text "$MAIN_PAGE" 'color: "#ebcb8b"'
 expect_text "$PANEL" 'mainPage.linkKind = "changelog"'
 expect_text "$PANEL" 'signal applyChannelRequested(string channel)'
-expect_text "$SERVICE" '["omarchy", "update", "status"]'
+expect_text "$SERVICE" 'target: "omarchy.system-update"'
+expect_text "$SERVICE" 'function refresh(): void'
+expect_text "$SERVICE" 'function clear(): void'
+expect_text "$SERVICE" '["omarchy", "update", "available"]'
 expect_text "$SERVICE" 'readonly property bool checking:'
 expect_text "$SETTINGS_PAGE" 'label: "Always show with Omarchy logo"'
 expect_text "$SETTINGS_PAGE" 'text: "Pulse color"'
@@ -60,8 +63,12 @@ expect_text "$MODEL" 'if (normalized === "rc") return "rc"'
 expect_text "$MODEL" 'return checkoutBranch || "quattro"'
 expect_text "$MODEL" 'return "quattro"'
 
+# /usr/bin/qmllint can be the Qt 5 one, which rejects typed functions.
+QMLLINT=/usr/lib/qt6/bin/qmllint
+[[ -x $QMLLINT ]] || QMLLINT=qmllint
+
 for component in "$PLUGIN_DIR"/*.qml; do
-  qmllint -I /usr/share/omarchy/quickshell "$component"
+  "$QMLLINT" -I /usr/share/omarchy/quickshell "$component"
   if (( $(wc -l < "$component") > 250 )); then
     fail "${component#$PLUGIN_DIR/} exceeds the 250-line component boundary"
   fi

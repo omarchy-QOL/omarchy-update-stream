@@ -2,14 +2,16 @@
   "schemaVersion": 1,
   "id": "io.github.ilyazar.update-channel",
   "name": "Update Channel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "ilyaZar",
   "license": "MIT",
   "description": "Run Omarchy updates, switch channels, and control update-icon visibility.",
   "kinds": [
+    "service",
     "bar-widget"
   ],
   "entryPoints": {
+    "service": "UpdateChannelService.qml",
     "barWidget": "UpdateChannel.qml"
   },
   "barWidget": {

@@ -27,8 +27,8 @@ place. Disabling or removing it restores the built-in widget.
   `omarchy channel set <channel>` in a floating terminal.
 - Select changelog, pull requests, or issues and press **Visit** to open the
   corresponding Omarchy GitHub page.
-- Press **Refresh update info** to run `omarchy update status` and synchronize
-  the icon with current update availability.
+- Press **Refresh update info** to run `omarchy update available` and
+  synchronize the icon with current update availability.
 
 The selected channel is draft state. **Apply** remains disabled whenever the
 selection matches the installed channel, including after selecting another
@@ -68,7 +68,6 @@ entered as a custom `#RRGGBB` value. The default is Wispr Flow purple,
 The existing update-icon commands remain routed through the stock IPC target:
 
 ```bash
-omarchy update status
 omarchy shell -q omarchy.system-update refresh
 omarchy shell -q omarchy.system-update clear
 ```
@@ -96,8 +95,9 @@ omarchy plugin validate "$PWD"
 
 ## Architecture
 
-- `UpdateChannel.qml` coordinates settings, actions, IPC, and child components.
-- `UpdateChannelService.qml` owns polling and all `omarchy` query processes.
+- `UpdateChannel.qml` coordinates settings, actions, and child components.
+- `UpdateChannelService.qml` runs once per session and owns polling, IPC, and
+  all `omarchy` query processes.
 - `UpdateChannelButton.qml` owns bar-icon rendering and pulse feedback.
 - `UpdateChannelPanel.qml` connects the main and settings pages with explicit
   action signals.

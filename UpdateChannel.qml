@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "UpdateChannelModel.js" as Model
@@ -18,9 +17,15 @@ BarWidget {
   ]
   readonly property string omarchyPath:
     Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
+  readonly property var updateService: bar && bar.shell
+    ? bar.shell.serviceFor(moduleName) : null
+  readonly property bool checking: !!updateService && updateService.checking
+  readonly property string currentChannel: updateService
+    ? updateService.currentChannel : "unknown"
   readonly property bool opened: panelController.open
   readonly property bool shouldShow: !manualHidden
-    && (visibilityMode === "always" || updateService.updateAvailable)
+    && (visibilityMode === "always"
+      || (!!updateService && updateService.updateAvailable))
 
   property bool assumeYes: setting("assumeYes", false) === true
   property bool manualHidden: false
@@ -58,20 +63,10 @@ BarWidget {
       + Util.shellQuote(command))
   }
 
-  function refresh() {
-    root.manualHidden = false
-    updateService.refreshAvailability()
-  }
-
-  function clear() {
-    updateService.clearAvailability()
-    root.manualHidden = root.visibilityMode !== "always"
-  }
-
   function refreshUpdateInfo() {
     root.manualHidden = false
     updateButton.pulse()
-    updateService.refreshStatus()
+    if (updateService) updateService.refreshAll()
   }
 
   function runUpdate() {
@@ -80,7 +75,7 @@ BarWidget {
 
   function applyChannel(channel) {
     var command = Model.channelCommand(channel)
-    if (command === "" || channel === updateService.currentChannel) return
+    if (command === "" || channel === root.currentChannel) return
     updateButton.pulse()
     root.close()
     root.runInPresentation(command)
@@ -116,34 +111,34 @@ BarWidget {
 
   function visitPage(channel, content) {
     if (!root.bar) return
-    var url = Model.destination(channel, content, updateService.devBranch)
+    var branch = updateService ? updateService.devBranch : ""
+    var url = Model.destination(channel, content, branch)
     root.bar.run("omarchy launch browser " + Util.shellQuote(url))
   }
 
   onOpenedChanged: {
     if (!opened) return
     updatePanel.reset()
-    updateService.refreshChannel()
+    if (updateService) updateService.refreshChannel()
   }
 
-  Component.onCompleted: updateService.refreshChannel()
+  function selectCurrentChannel() {
+    updatePanel.selectedChannel = currentChannel === "unknown"
+      ? "stable"
+      : currentChannel
+  }
+
+  // The service may know the channel before this widget exists.
+  Component.onCompleted: root.selectCurrentChannel()
+  onCurrentChannelChanged: if (updatePanel) root.selectCurrentChannel()
 
   PanelController { id: panelController }
 
-  IpcHandler {
-    target: "omarchy.system-update"
-
-    function refresh() { root.broadcast("refresh") }
-    function clear() { root.broadcast("clear") }
-  }
-
-  UpdateChannelService {
-    id: updateService
-    onAvailabilityFinished: root.manualHidden = false
-    onCurrentChannelChanged: {
-      updatePanel.selectedChannel = currentChannel === "unknown"
-        ? "stable"
-        : currentChannel
+  Connections {
+    target: root.updateService
+    function onAvailabilityFinished() { root.manualHidden = false }
+    function onCleared() {
+      root.manualHidden = root.visibilityMode !== "always"
     }
   }
 
@@ -161,9 +156,10 @@ BarWidget {
     id: updateButton
     anchors.fill: parent
     bar: root.bar
-    checking: updateService.checking
+    checking: root.checking
     feedbackColor: root.pulseColor
-    lastCheckMessage: updateService.lastCheckMessage
+    lastCheckMessage: root.updateService
+      ? root.updateService.lastCheckMessage : "Not checked yet"
     omarchyPath: root.omarchyPath
     visibilityMode: root.visibilityMode
     onPressed: function(mouseButton) {
@@ -179,8 +175,8 @@ BarWidget {
     bar: root.bar
     open: root.opened
     assumeYes: root.assumeYes
-    checking: updateService.checking
-    currentChannel: updateService.currentChannel
+    checking: root.checking
+    currentChannel: root.currentChannel
     pulseColor: root.pulseColor
     pulseColorPresets: root.pulseColorPresets
     visibilityMode: root.visibilityMode
