@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell.Io
 import "UpdateChannelModel.js" as Model
 
+// One instance per shell session. As a service this clone also switches off the
+// built-in update service (Omarchy 4.6.2+), which owns the same IPC target.
 QtObject {
   id: root
 
@@ -10,9 +12,12 @@ QtObject {
   property string devBranch: ""
   property string lastCheckMessage: "Not checked yet"
   readonly property bool checking: _availabilityProcess.running
-    || _statusProcess.running
+
+  // Set when clear() lands during a check, whose result is then out of date.
+  property bool _discardCheck: false
 
   signal availabilityFinished(bool available)
+  signal cleared
 
   function _start(process) {
     if (process.running) return false
@@ -29,13 +34,25 @@ QtObject {
     return root._start(_availabilityProcess)
   }
 
-  function refreshStatus() {
-    return root._start(_statusProcess)
+  function refreshAll() {
+    root.refreshChannel()
+    return root.refreshAvailability()
   }
 
   function clearAvailability() {
+    root._discardCheck = _availabilityProcess.running
     root.updateAvailable = false
     root.lastCheckMessage = "Omarchy is up to date"
+    root.cleared()
+  }
+
+  Component.onCompleted: root.refreshChannel()
+
+  property IpcHandler _ipc: IpcHandler {
+    target: "omarchy.system-update"
+
+    function refresh(): void { root.refreshAvailability() }
+    function clear(): void { root.clearAvailability() }
   }
 
   property Process _channelProcess: Process {
@@ -61,22 +78,19 @@ QtObject {
 
   property Process _availabilityProcess: Process {
     command: ["omarchy", "update", "available"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        var message = String(text || "").trim()
-        if (message !== "") root.lastCheckMessage = message
-      }
-    }
+    stdout: StdioCollector { id: availabilityOutput; waitForEnd: true }
     onExited: function(exitCode) {
-      root.updateAvailable = exitCode === 0
+      var discard = root._discardCheck
+      root._discardCheck = false
+      if (discard) return
+
+      var message = String(availabilityOutput.text || "").trim()
+      if (message !== "") root.lastCheckMessage = message
+      // Any other code is a failed check, which says nothing about updates.
+      if (exitCode === 0 || exitCode === 1)
+        root.updateAvailable = exitCode === 0
       root.availabilityFinished(root.updateAvailable)
     }
-  }
-
-  property Process _statusProcess: Process {
-    command: ["omarchy", "update", "status"]
-    onExited: root.refreshChannel()
   }
 
   property Timer _availabilityTimer: Timer {
